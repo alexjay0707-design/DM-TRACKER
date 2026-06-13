@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vision DM Master Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+:root{--bg:#0A0A0A;--bg2:#111;--bg3:#181818;--bg4:#1f1f1f;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#F0F0F0;--text2:#888;--text3:#555;--teal:#4ABFCF;--teal-dim:rgba(74,191,207,0.12);--red:#E24B4A;--amber:#E8A730;--radius:10px;--radius-lg:14px;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;line-height:1.5;min-height:100vh;overflow-x:hidden;}
+
+/* HEADER */
+.header{border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(10,10,10,0.95);backdrop-filter:blur(12px);z-index:100;gap:12px;flex-wrap:wrap;}
+.logo-wrap{display:flex;align-items:center;gap:12px;}
+.header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+select,.btn{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-family:'Inter',sans-serif;font-size:13px;padding:7px 12px;cursor:pointer;outline:none;transition:border-color .15s,background .15s;}
+select:hover,.btn:hover{border-color:rgba(255,255,255,.22);background:var(--bg4);}
+.btn-teal{background:var(--teal-dim);border-color:rgba(74,191,207,.3);color:var(--teal);display:flex;align-items:center;gap:5px;}
+.btn-teal:hover{background:rgba(74,191,207,.2);border-color:rgba(74,191,207,.5);}
+.btn-sync{background:rgba(74,191,207,.15);border-color:rgba(74,191,207,.4);color:var(--teal);display:flex;align-items:center;gap:5px;font-weight:500;}
+.btn-sync:hover{background:rgba(74,191,207,.25);}
+.btn-sync.syncing{opacity:.5;pointer-events:none;}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--text2);display:flex;align-items:center;gap:5px;}
+
+/* MAIN */
+.main{padding:24px 28px 60px;max-width:1280px;margin:0 auto;}
+.section-label{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px;}
+
+/* SETUP BANNER */
+.setup-banner{background:rgba(74,191,207,.06);border:1px solid rgba(74,191,207,.2);border-radius:var(--radius-lg);padding:18px 20px;margin-bottom:24px;display:flex;align-items:flex-start;gap:14px;}
+.setup-banner h4{font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;}
+.setup-steps{display:flex;flex-direction:column;gap:5px;margin-top:4px;}
+.setup-step{display:flex;gap:9px;font-size:12px;color:var(--text2);align-items:flex-start;line-height:1.55;}
+.step-num{background:rgba(74,191,207,.15);color:var(--teal);width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:1px;}
+.setup-close{margin-left:auto;background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:20px;padding:0 0 0 10px;flex-shrink:0;line-height:1;}
+.setup-close:hover{color:var(--text2);}
+.setup-banner a{color:var(--teal);text-decoration:none;}
+
+/* SYNC BAR */
+.sync-bar{display:flex;align-items:center;gap:8px;margin-bottom:18px;font-size:12px;color:var(--text3);}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);flex-shrink:0;}
+.sync-dot.ok{background:var(--teal);box-shadow:0 0 6px rgba(74,191,207,.4);}
+.sync-dot.err{background:var(--red);}
+
+/* KPI STRIP */
+.kpi-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:28px;}
+.kpi-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;position:relative;overflow:hidden;}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:2px 2px 0 0;}
+.kpi-card.hit::before{background:var(--teal);}
+.kpi-card.miss::before{background:var(--red);}
+.kpi-card.neutral::before{background:var(--border2);}
+.kpi-label{font-size:10px;color:var(--text2);margin-bottom:5px;line-height:1.3;}
+.kpi-val{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;line-height:1;margin-bottom:3px;}
+.kpi-val.hit{color:var(--teal);}
+.kpi-val.miss{color:var(--red);}
+.kpi-val.neutral{color:var(--text);}
+.kpi-sub{font-size:10px;color:var(--text3);}
+.kpi-sub.hit{color:rgba(74,191,207,.7);}
+.kpi-sub.miss{color:rgba(226,75,74,.7);}
+
+/* ACCOUNT CARDS */
+.accounts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:28px;}
+.acc-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px;transition:border-color .2s,box-shadow .2s;cursor:pointer;}
+.acc-card:hover{border-color:var(--border2);box-shadow:0 0 0 1px rgba(255,255,255,.04) inset;}
+.acc-card.best{border-color:rgba(74,191,207,.3);box-shadow:0 0 0 1px rgba(74,191,207,.07) inset;}
+.acc-card.active-card{border-color:rgba(74,191,207,.5);box-shadow:0 0 12px rgba(74,191,207,.08);}
+.acc-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;gap:6px;}
+.acc-dot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex-shrink:0;}
+.acc-name-wrap{flex:1;}
+.acc-name{font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--text);background:transparent;border:none;outline:none;width:100%;cursor:pointer;padding:0;}
+.acc-name:focus{border-bottom:1px solid var(--border2);cursor:text;}
+.best-tag{font-size:9px;background:var(--teal-dim);color:var(--teal);padding:2px 6px;border-radius:20px;border:1px solid rgba(74,191,207,.2);white-space:nowrap;flex-shrink:0;}
+.sheet-linked{font-size:10px;color:var(--teal);opacity:.55;margin-top:2px;display:flex;align-items:center;gap:3px;}
+.sheet-unlinked{font-size:10px;color:var(--text3);margin-top:2px;cursor:pointer;}
+.sheet-unlinked:hover{color:var(--teal);}
+.stage-row{display:flex;align-items:center;margin-bottom:4px;gap:6px;}
+.stage-lbl{font-size:10px;color:var(--text2);width:72px;flex-shrink:0;}
+.funnel-bar-track{flex:1;height:3px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden;}
+.funnel-bar-fill{height:100%;border-radius:2px;transition:width .4s;}
+.stage-num{font-size:12px;font-weight:500;color:var(--text);background:transparent;border:none;outline:none;width:36px;text-align:right;cursor:pointer;font-family:'Space Grotesk',sans-serif;}
+.stage-num:focus{border-bottom:1px solid var(--border2);cursor:text;}
+.rates-row{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);}
+.rate-cell{font-size:10px;color:var(--text3);}
+.rate-cell span{font-weight:500;margin-left:2px;}
+.rate-hit{color:var(--teal);}
+.rate-miss{color:var(--red);}
+.add-card{background:transparent;border:1px dashed rgba(255,255,255,.09);border-radius:var(--radius-lg);min-height:100px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:border-color .2s,background .2s;color:var(--text3);font-size:13px;gap:6px;width:100%;font-family:'Inter',sans-serif;}
+.add-card:hover{border-color:rgba(74,191,207,.3);background:var(--teal-dim);color:var(--teal);}
+
+/* BOTTOM ROW */
+.bottom-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:28px;}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px;}
+.chart-wrap{position:relative;width:100%;height:200px;}
+.legend-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2);}
+.legend-dot{width:7px;height:7px;border-radius:2px;flex-shrink:0;}
+
+/* BOTTLENECK TABLE */
+.bn-table{width:100%;border-collapse:collapse;}
+.bn-table th{font-size:10px;color:var(--text3);font-weight:500;text-align:left;padding:4px 6px 8px;letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--border);}
+.bn-table th:not(:first-child){text-align:center;}
+.bn-table td{font-size:12px;padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle;}
+.bn-table tr:last-child td{border-bottom:none;}
+.bn-stage-lbl{color:var(--text2);font-size:11px;}
+.bn-cell{text-align:center;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:13px;}
+.bn-worst{background:rgba(226,75,74,.08);border-radius:6px;padding:2px 6px;}
+
+/* SLIDE PANEL */
+.slide-panel{position:fixed;top:0;right:-420px;width:400px;height:100vh;background:var(--bg3);border-left:1px solid var(--border2);z-index:150;transition:right .3s cubic-bezier(.4,0,.2,1);overflow-y:auto;display:flex;flex-direction:column;}
+.slide-panel.open{right:0;}
+.panel-header{padding:20px 20px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg3);z-index:1;}
+.panel-header h3{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:600;}
+.panel-close{background:transparent;border:none;color:var(--text2);cursor:pointer;font-size:22px;line-height:1;padding:0;}
+.panel-close:hover{color:var(--text);}
+.panel-body{padding:20px;flex:1;}
+.panel-overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:149;display:none;}
+.panel-overlay.open{display:block;}
+
+.detail-funnel{margin-bottom:24px;}
+.detail-stage{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.detail-stage-name{font-size:12px;color:var(--text2);width:90px;flex-shrink:0;}
+.detail-bar-track{flex:1;height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden;}
+.detail-bar-fill{height:100%;border-radius:4px;transition:width .5s;}
+.detail-stage-num{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:600;width:36px;text-align:right;}
+.detail-conv{font-size:11px;color:var(--text3);margin-left:4px;width:38px;}
+
+.detail-rates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px;}
+.detail-rate-card{background:var(--bg2);border-radius:var(--radius);padding:10px 12px;}
+.detail-rate-label{font-size:10px;color:var(--text3);margin-bottom:3px;}
+.detail-rate-val{font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;}
+.detail-rate-target{font-size:10px;color:var(--text3);margin-top:1px;}
+
+.detail-bn-title{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;}
+.detail-bn-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);}
+.detail-bn-row:last-child{border-bottom:none;}
+.detail-bn-stage{font-size:11px;color:var(--text2);}
+.detail-bn-val{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;}
+.detail-bn-target{font-size:10px;color:var(--text3);text-align:right;}
+
+/* MODALS */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:200;}
+.overlay.active{display:flex;}
+.modal{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius-lg);padding:24px;width:420px;max-width:94vw;max-height:90vh;overflow-y:auto;}
+.modal h3{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:600;margin-bottom:5px;}
+.modal-sub{font-size:12px;color:var(--text2);margin-bottom:18px;line-height:1.6;}
+.field-label{font-size:11px;color:var(--text2);margin-bottom:4px;margin-top:12px;display:block;letter-spacing:.03em;}
+.modal input,.modal select{width:100%;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-size:13px;padding:9px 12px;font-family:'Inter',sans-serif;outline:none;}
+.modal input:focus,.modal select:focus{border-color:rgba(74,191,207,.4);}
+.field-hint{font-size:11px;color:var(--text3);margin-top:4px;line-height:1.5;}
+.modal-btns{display:flex;gap:8px;margin-top:18px;}
+.btn-confirm{flex:1;background:var(--teal);color:#000;border:none;border-radius:var(--radius);font-size:13px;font-weight:600;padding:10px;cursor:pointer;font-family:'Inter',sans-serif;}
+.btn-confirm:hover{background:#5dcfdf;}
+.btn-cancel{background:transparent;border:1px solid var(--border2);border-radius:var(--radius);color:var(--text2);font-size:13px;padding:10px 16px;cursor:pointer;font-family:'Inter',sans-serif;}
+.col-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.divider{height:1px;background:var(--border);margin:16px 0;}
+.acc-config-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);gap:8px;}
+.acc-config-row:last-child{border-bottom:none;}
+.acc-config-name{font-size:13px;font-weight:500;display:flex;align-items:center;gap:7px;flex:1;min-width:0;}
+.acc-config-actions{display:flex;gap:6px;flex-shrink:0;}
+.linked-badge{font-size:10px;background:var(--teal-dim);color:var(--teal);padding:2px 7px;border-radius:10px;white-space:nowrap;}
+.unlinked-badge{font-size:10px;background:rgba(255,255,255,.05);color:var(--text3);padding:2px 7px;border-radius:10px;white-space:nowrap;}
+.btn-link{font-size:11px;color:var(--teal);background:transparent;border:1px solid rgba(74,191,207,.25);border-radius:6px;padding:4px 9px;cursor:pointer;white-space:nowrap;}
+.btn-link:hover{background:var(--teal-dim);}
+.btn-del{font-size:11px;color:var(--red);background:transparent;border:1px solid rgba(226,75,74,.2);border-radius:6px;padding:4px 9px;cursor:pointer;white-space:nowrap;}
+.btn-del:hover{background:rgba(226,75,74,.08);}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);padding:10px 16px;font-size:13px;color:var(--text);z-index:300;opacity:0;transition:opacity .2s;pointer-events:none;display:flex;align-items:center;gap:8px;white-space:nowrap;}
+.toast.show{opacity:1;}
+.toast-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+@media(max-width:900px){
+  .main{padding:16px 14px 40px;}
+  .header{padding:12px 14px;}
+  .kpi-strip{grid-template-columns:repeat(3,1fr);}
+  .bottom-row{grid-template-columns:1fr;}
+  .slide-panel{width:100%;right:-100%;}
+}
+@media(max-width:600px){.kpi-strip{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo-wrap">
+    <div>
+      <div style="font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;color:#fff;letter-spacing:.02em;line-height:1">Cold DM Outreach</div>
+      <div style="font-family:'Space Grotesk',sans-serif;font-size:11px;font-weight:500;letter-spacing:.12em;color:#4ABFCF;margin-top:3px;text-transform:uppercase">Master Tracker</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <select id="monthSel" onchange="render()">
+      <option>Jan</option><option>Feb</option><option>Mar</option><option>Apr</option><option>May</option>
+      <option selected>Jun</option><option>Jul</option><option>Aug</option><option>Sep</option><option>Oct</option><option>Nov</option><option>Dec</option>
+    </select>
+    <select id="yearSel" onchange="render()">
+      <option>2025</option><option selected>2026</option><option>2027</option>
+    </select>
+    <button class="btn btn-sync" id="syncBtn" onclick="syncAll()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      Sync sheets
+    </button>
+    <button class="btn btn-teal" onclick="openImport()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Import
+    </button>
+    <button class="btn btn-ghost" onclick="openSettings()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </button>
+  </div>
+</header>
+
+<main class="main">
+  <div class="setup-banner" id="setupBanner">
+    <div style="color:var(--teal);flex-shrink:0;margin-top:1px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+    <div style="flex:1">
+      <h4>Connect your Google Sheets</h4>
+      <div class="setup-steps">
+        <div class="setup-step"><div class="step-num">1</div><div>Go to <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> → create a project → search <strong style="color:var(--text)">Google Sheets API</strong> → Enable it</div></div>
+        <div class="setup-step"><div class="step-num">2</div><div>APIs &amp; Services → Credentials → Create Credentials → API Key → copy it</div></div>
+        <div class="setup-step"><div class="step-num">3</div><div>Click <strong style="color:var(--text)">Settings</strong> above → paste API key → link each account to its Sheet ID + tab + cells</div></div>
+        <div class="setup-step"><div class="step-num">4</div><div>Set each VA sheet to <strong style="color:var(--text)">Share → Anyone with the link → Viewer</strong> → hit <strong style="color:var(--teal)">Sync sheets</strong></div></div>
+      </div>
+    </div>
+    <button class="setup-close" onclick="dismissBanner()">×</button>
+  </div>
+
+  <div class="sync-bar" id="syncBar" style="display:none">
+    <div class="sync-dot" id="syncDot"></div>
+    <span id="syncMsg"></span>
+  </div>
+
+  <div class="section-label">Overall · <span id="periodLabel"></span></div>
+  <div class="kpi-strip" id="kpiStrip"></div>
+
+  <div class="section-label">Accounts <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0;font-size:11px">— click any account to drill in</span></div>
+  <div class="accounts-grid" id="accGrid"></div>
+
+  <div class="bottom-row">
+    <div class="panel">
+      <div class="section-label" style="margin-bottom:10px">Conversion rates by account</div>
+      <div class="legend-row" id="chartLegend"></div>
+      <div class="chart-wrap"><canvas id="convChart"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="section-label" style="margin-bottom:12px">Bottleneck spotlight — all accounts per stage</div>
+      <div style="overflow-x:auto"><table class="bn-table" id="bnTable"></table></div>
+    </div>
+  </div>
+</main>
+
+<!-- SLIDE PANEL -->
+<div class="panel-overlay" id="panelOverlay" onclick="closeSlide()"></div>
+<div class="slide-panel" id="slidePanel">
+  <div class="panel-header">
+    <div>
+      <h3 id="slideName"></h3>
+      <div style="font-size:11px;color:var(--text3);margin-top:2px" id="slidePeriod"></div>
+    </div>
+    <button class="panel-close" onclick="closeSlide()">×</button>
+  </div>
+  <div class="panel-body" id="slideBody"></div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal">
+    <h3>Settings</h3>
+    <p class="modal-sub">Configure your API key and link each account to its Google Sheet.</p>
+    <label class="field-label">Google Sheets API Key</label>
+    <input type="password" id="apiKeyInput" placeholder="AIzaSy...">
+    <div class="field-hint">Stored locally in your browser only. Never sent anywhere except Google's API.</div>
+    <div class="divider"></div>
+    <div class="section-label" style="margin-bottom:8px">Account sheet links</div>
+    <div id="accConfigList"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="btn-confirm" onclick="saveSettings()">Save settings</button>
+    </div>
+  </div>
+</div>
+
+<!-- LINK SHEET MODAL -->
+<div class="overlay" id="linkOverlay">
+  <div class="modal" style="width:380px">
+    <h3>Link Google Sheet</h3>
+    <p class="modal-sub">Paste the Sheet ID and the cells where each stage count lives.</p>
+    <input type="hidden" id="linkAccIdx">
+    <label class="field-label">Sheet ID</label>
+    <input type="text" id="linkSheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms">
+    <div class="field-hint">From the sheet URL: /spreadsheets/d/<strong style="color:var(--teal)">SHEET_ID</strong>/edit</div>
+    <div class="field-hint" style="margin-top:0;padding:8px 12px;background:var(--teal-dim);border-radius:var(--radius);border:1px solid rgba(74,191,207,.2);color:var(--text2)">
+      Tab name is set automatically from the month dropdown — no need to fill this in.
+    </div>
+    <input type="hidden" id="linkTabName" value="auto">
+    <label class="field-label" style="margin-top:14px">Cell references for each stage</label>
+    <div class="col-grid" style="margin-top:6px">
+      <div><label class="field-label" style="margin-top:0">Initiated (DM sent)</label><input type="text" id="lA" placeholder="e.g. D6"></div>
+      <div><label class="field-label" style="margin-top:0">Media Seen</label><input type="text" id="lSeen" placeholder="e.g. D7"></div>
+      <div><label class="field-label" style="margin-top:0">Engaged (replied)</label><input type="text" id="lMS" placeholder="e.g. D8"></div>
+      <div><label class="field-label" style="margin-top:0">Calendly'd</label><input type="text" id="lB" placeholder="e.g. D9"></div>
+      <div><label class="field-label" style="margin-top:0">Booked</label><input type="text" id="lD" placeholder="e.g. D10"></div>
+    </div>
+    <div class="field-hint" style="margin-top:8px">Click each number in the summary table of the VA's sheet and check the cell reference box (top left).</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeLinkModal()">Cancel</button>
+      <button class="btn-confirm" onclick="saveLinkModal()">Link sheet</button>
+    </div>
+  </div>
+</div>
+
+<!-- MANUAL IMPORT MODAL -->
+<div class="overlay" id="importOverlay">
+  <div class="modal" style="width:340px">
+    <h3>Manual import</h3>
+    <p class="modal-sub">Enter stage counts for a specific account and period.</p>
+    <label class="field-label">Account</label>
+    <select id="impAcc"></select>
+    <label class="field-label">Initiated (DM sent)</label><input type="number" id="impA" min="0" placeholder="0">
+    <label class="field-label">Media Seen</label><input type="number" id="impSeen" min="0" placeholder="0">
+    <label class="field-label">Engaged (replied)</label><input type="number" id="impMS" min="0" placeholder="0">
+    <label class="field-label">Calendly'd</label><input type="number" id="impB" min="0" placeholder="0">
+    <label class="field-label">Booked</label><input type="number" id="impD" min="0" placeholder="0">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeImport()">Cancel</button>
+      <button class="btn-confirm" onclick="applyImport()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><div class="toast-dot" id="toastDot"></div><span id="toastMsg"></span></div>
+
+<script>
+// ── CONSTANTS ──
+const TARGETS = {msr:60, prr:6, csr:3, abr:2};
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ACC_COLORS = ['#4ABFCF','#3A8EF6','#E8773A','#8B7CF6','#E8A730','#E24B4A','#5ECDE3','#D4537E'];
+const DEFAULT_ACCOUNTS = [
+  {name:"Alex's acc",         color:'#4ABFCF',sheetId:'',tab:'',cells:{A:'',Seen:'',MS:'',B:'',D:''}},
+  {name:"Logan's acc",        color:'#3A8EF6',sheetId:'',tab:'',cells:{A:'',Seen:'',MS:'',B:'',D:''}},
+  {name:"Kent re-engagement", color:'#E8773A',sheetId:'',tab:'',cells:{A:'',Seen:'',MS:'',B:'',D:''}},
+];
+
+// ── STORAGE ──
+const ls  = k => { try{return localStorage.getItem(k);}catch(e){return null;} };
+const lsS = (k,v) => { try{localStorage.setItem(k,v);}catch(e){} };
+const lsJ = k => { try{const v=ls(k);return v?JSON.parse(v):null;}catch(e){return null;} };
+
+function loadData(name,month,year){ return lsJ(`vtp4__${name}__${month}__${year}`) || {A:0,Seen:0,MS:0,B:0,D:0}; }
+function saveData(name,month,year,d){ lsS(`vtp4__${name}__${month}__${year}`,JSON.stringify(d)); }
+function loadAccounts(){ return lsJ('vtp4__accounts') || JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS)); }
+function saveAccounts(a){ lsS('vtp4__accounts',JSON.stringify(a)); }
+function loadApiKey(){ return ls('vtp3__apikey')||ls('vtp4__apikey')||''; }
+function saveApiKey(k){ lsS('vtp4__apikey',k); }
+
+let accounts = loadAccounts();
+let chartInst = null;
+let activeCardIdx = null;
+
+// ── HELPERS ──
+const getMonth = () => document.getElementById('monthSel').value;
+const getYear  = () => document.getElementById('yearSel').value;
+const pct = (a,b) => b>0 ? Math.round((a/b)*100) : 0;
+function rates(d){
+  return {
+    msr: pct(d.Seen, d.A),    // Media Seen Rate = Seen / Initiated
+    prr: pct(d.MS,   d.A),    // Positive Reply Rate = Engaged / Initiated
+    csr: pct(d.B,    d.A),    // Calendar Sent Rate = Calendly'd / Initiated
+    abr: pct(d.D,    d.A),    // Appointment Book Rate = Booked / Initiated
+  };
+}
+const hitCls = (v,t) => v>=t ? 'rate-hit' : 'rate-miss';
+const hitColor = (v,t) => v>=t ? 'var(--teal)' : v>=t*.6 ? 'var(--amber)' : 'var(--red)';
+
+// ── TOAST ──
+let toastT;
+function showToast(msg, ok=true){
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastDot').style.background = ok ? 'var(--teal)' : 'var(--red)';
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(()=>t.classList.remove('show'), 3500);
+}
+
+// ── BANNER ──
+function dismissBanner(){
+  document.getElementById('setupBanner').style.display='none';
+  lsS('vtp4__banner','1');
+}
+
+// ── SYNC ──
+async function syncAll(){
+  const apiKey = loadApiKey();
+  if(!apiKey){ showToast('Add your API key in Settings first', false); openSettings(); return; }
+  const month = getMonth(), year = getYear();
+  const btn = document.getElementById('syncBtn');
+  btn.classList.add('syncing');
+  let synced=0, failed=0;
+
+  for(const acc of accounts){
+    if(!acc.sheetId) continue;
+    const c = acc.cells||{};
+    const cellList = [c.A,c.Seen,c.MS,c.B,c.D];
+    if(cellList.some(x=>!x)){ failed++; continue; }
+
+    const tabName = month; // auto-match month dropdown to tab name
+    const ranges = cellList.map(cell=>`ranges=${encodeURIComponent(tabName+'!'+cell)}`).join('&');
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${acc.sheetId}/values:batchGet?${ranges}&key=${apiKey}`;
+
+    try{
+      const res = await fetch(url);
+      const json = await res.json();
+      if(json.error){
+        showToast(`${acc.name}: ${json.error.message}`, false);
+        failed++; continue;
+      }
+      const ex = vr => parseInt(((vr||{}).values||[[0]])[0][0])||0;
+      const vrs = json.valueRanges||[];
+      const d = {A:ex(vrs[0]),Seen:ex(vrs[1]),MS:ex(vrs[2]),B:ex(vrs[3]),D:ex(vrs[4])};
+      saveData(acc.name, month, year, d);
+      synced++;
+    } catch(e){
+      showToast(`${acc.name}: ${e.message}`, false);
+      failed++;
+    }
+  }
+
+  btn.classList.remove('syncing');
+  if(synced===0&&failed===0) showToast('No sheets linked — configure in Settings', false);
+  else if(failed>0&&synced===0) showToast(`Sync failed — check Settings`, false);
+  else if(failed>0) showToast(`Synced ${synced} · ${failed} failed`, false);
+  else showToast(`Synced ${synced} account${synced>1?'s':''} ✓`);
+
+  if(synced>0||failed>0){
+    const bar = document.getElementById('syncBar');
+    bar.style.display='flex';
+    document.getElementById('syncDot').className='sync-dot '+(failed===0?'ok':'err');
+    document.getElementById('syncMsg').textContent = `Last sync: ${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${month} ${year}${failed>0?' · '+failed+' failed':''}`;
+  }
+  render();
+}
+
+// ── SETTINGS ──
+function openSettings(){
+  document.getElementById('apiKeyInput').value = loadApiKey();
+  renderAccConfig();
+  document.getElementById('settingsOverlay').classList.add('active');
+}
+function closeSettings(){ document.getElementById('settingsOverlay').classList.remove('active'); }
+function saveSettings(){
+  saveApiKey(document.getElementById('apiKeyInput').value.trim());
+  saveAccounts(accounts);
+  closeSettings();
+  if(loadApiKey()) lsS('vtp4__banner','1');
+  showToast('Settings saved');
+  render();
+}
+function renderAccConfig(){
+  document.getElementById('accConfigList').innerHTML = accounts.map((a,i)=>`
+    <div class="acc-config-row">
+      <div class="acc-config-name">
+        <div style="width:7px;height:7px;border-radius:50%;background:${a.color};flex-shrink:0"></div>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${a.name}</span>
+        ${a.sheetId?'<span class="linked-badge">linked</span>':'<span class="unlinked-badge">not linked</span>'}
+      </div>
+      <div class="acc-config-actions">
+        <button class="btn-link" onclick="openLinkModal(${i})">${a.sheetId?'Edit':'Link'}</button>
+        <button class="btn-del" onclick="deleteAccount(${i})">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+function deleteAccount(i){
+  if(!confirm(`Delete "${accounts[i].name}"? This can't be undone.`)) return;
+  accounts.splice(i,1);
+  saveAccounts(accounts);
+  renderAccConfig();
+  render();
+  showToast('Account deleted');
+}
+
+// ── LINK SHEET ──
+function openLinkModal(i){
+  const a = accounts[i];
+  document.getElementById('linkAccIdx').value = i;
+  document.getElementById('linkSheetId').value = a.sheetId||'';
+  // tab is auto — no need to set
+  document.getElementById('lA').value    = a.cells?.A||'';
+  document.getElementById('lSeen').value = a.cells?.Seen||'';
+  document.getElementById('lMS').value   = a.cells?.MS||'';
+  document.getElementById('lB').value    = a.cells?.B||'';
+  document.getElementById('lD').value    = a.cells?.D||'';
+  document.getElementById('linkOverlay').classList.add('active');
+}
+function closeLinkModal(){ document.getElementById('linkOverlay').classList.remove('active'); }
+function saveLinkModal(){
+  const i = parseInt(document.getElementById('linkAccIdx').value);
+  accounts[i].sheetId = document.getElementById('linkSheetId').value.trim();
+  accounts[i].tab     = 'auto'; // auto from month dropdown
+  accounts[i].cells   = {
+    A:    document.getElementById('lA').value.trim(),
+    Seen: document.getElementById('lSeen').value.trim(),
+    MS:   document.getElementById('lMS').value.trim(),
+    B:    document.getElementById('lB').value.trim(),
+    D:    document.getElementById('lD').value.trim(),
+  };
+  saveAccounts(accounts);
+  closeLinkModal();
+  renderAccConfig();
+  showToast(`${accounts[i].name} linked`);
+  render();
+}
+
+// ── IMPORT ──
+function openImport(){
+  document.getElementById('impAcc').innerHTML = accounts.map(a=>`<option>${a.name}</option>`).join('');
+  ['impA','impSeen','impMS','impB','impD'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('importOverlay').classList.add('active');
+}
+function closeImport(){ document.getElementById('importOverlay').classList.remove('active'); }
+function applyImport(){
+  const name = document.getElementById('impAcc').value;
+  const d = {
+    A:    parseInt(document.getElementById('impA').value)||0,
+    Seen: parseInt(document.getElementById('impSeen').value)||0,
+    MS:   parseInt(document.getElementById('impMS').value)||0,
+    B:    parseInt(document.getElementById('impB').value)||0,
+    D:    parseInt(document.getElementById('impD').value)||0,
+  };
+  saveData(name,getMonth(),getYear(),d);
+  closeImport();
+  showToast(`${name} updated`);
+  render();
+}
+
+// ── INLINE EDIT ──
+function updateStage(name,k,val){
+  const d=loadData(name,getMonth(),getYear());
+  d[k]=Math.max(0,parseInt(val)||0);
+  saveData(name,getMonth(),getYear(),d);
+  render();
+}
+function renameAcc(i,newName){
+  const old=accounts[i].name;
+  accounts[i].name=newName;
+  saveAccounts(accounts);
+  MONTHS.forEach(m=>['2025','2026','2027'].forEach(y=>{
+    const d=loadData(old,m,y);
+    if(Object.values(d).some(v=>v>0)) saveData(newName,m,y,d);
+  }));
+  render();
+}
+function addAccount(){
+  accounts.push({name:'New account',color:ACC_COLORS[accounts.length%ACC_COLORS.length],sheetId:'',tab:'',cells:{A:'',Seen:'',MS:'',B:'',D:''}});
+  saveAccounts(accounts);
+  render();
+}
+
+// ── SLIDE PANEL ──
+function openSlide(i){
+  activeCardIdx = i;
+  const acc = accounts[i];
+  const d = loadData(acc.name, getMonth(), getYear());
+  const r = rates(d);
+  const month=getMonth(), year=getYear();
+
+  document.getElementById('slideName').textContent = acc.name;
+  document.getElementById('slidePeriod').textContent = `${month} ${year}`;
+
+  const stages = [
+    {lbl:'Initiated',  val:d.A,    color:acc.color},
+    {lbl:'Media Seen', val:d.Seen, color:acc.color},
+    {lbl:'Engaged',    val:d.MS,   color:acc.color},
+    {lbl:"Calendly'd", val:d.B,    color:acc.color},
+    {lbl:'Booked',     val:d.D,    color:acc.color},
+  ];
+  const maxVal = Math.max(d.A,1);
+
+  const rateCards = [
+    {lbl:'MSR — Media Seen Rate',       key:'msr', val:r.msr, t:60},
+    {lbl:'PRR — Positive Reply Rate',   key:'prr', val:r.prr, t:6},
+    {lbl:'CSR — Calendar Sent Rate',    key:'csr', val:r.csr, t:3},
+    {lbl:'ABR — Appointment Book Rate', key:'abr', val:r.abr, t:2},
+  ];
+
+  const bnStages = [
+    {lbl:'MSR — Media Seen Rate',       val:r.msr, t:60},
+    {lbl:'PRR — Positive Reply Rate',   val:r.prr, t:6},
+    {lbl:'CSR — Calendar Sent Rate',    val:r.csr, t:3},
+    {lbl:'ABR — Appointment Book Rate', val:r.abr, t:2},
+  ];
+
+  document.getElementById('slideBody').innerHTML = `
+    <div class="detail-funnel">
+      <div class="section-label" style="margin-bottom:10px">Funnel</div>
+      ${stages.map(s=>`
+        <div class="detail-stage">
+          <div class="detail-stage-name">${s.lbl}</div>
+          <div class="detail-bar-track"><div class="detail-bar-fill" style="width:${Math.round((s.val/maxVal)*100)}%;background:${s.color}"></div></div>
+          <div class="detail-stage-num" style="color:${s.color}">${s.val}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="section-label" style="margin-bottom:10px">Conversion rates</div>
+    <div class="detail-rates">
+      ${rateCards.map(rc=>`
+        <div class="detail-rate-card">
+          <div class="detail-rate-label">${rc.lbl}</div>
+          <div class="detail-rate-val" style="color:${hitColor(rc.val,rc.t)}">${rc.val}%</div>
+          <div class="detail-rate-target">target ${rc.t}% min</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="section-label" style="margin-bottom:10px">Bottlenecks</div>
+    ${bnStages.map(s=>`
+      <div class="detail-bn-row">
+        <div class="detail-bn-stage">${s.lbl}</div>
+        <div style="text-align:right">
+          <div class="detail-bn-val" style="color:${hitColor(s.val,s.t)}">${s.val}%</div>
+          <div class="detail-bn-target">target ${s.t}%</div>
+        </div>
+      </div>
+    `).join('')}
+  `;
+
+  document.getElementById('slidePanel').classList.add('open');
+  document.getElementById('panelOverlay').classList.add('open');
+  render();
+}
+function closeSlide(){
+  activeCardIdx = null;
+  document.getElementById('slidePanel').classList.remove('open');
+  document.getElementById('panelOverlay').classList.remove('open');
+  render();
+}
+
+// ── MAIN RENDER ──
+function render(){
+  const month=getMonth(), year=getYear();
+  document.getElementById('periodLabel').textContent=`${month} ${year}`;
+  if(ls('vtp4__banner')) document.getElementById('setupBanner').style.display='none';
+
+  const allData = accounts.map(a=>({...a, d:loadData(a.name,month,year)}));
+  const tot = allData.reduce((acc,a)=>({A:acc.A+a.d.A,Seen:acc.Seen+a.d.Seen,MS:acc.MS+a.d.MS,B:acc.B+a.d.B,D:acc.D+a.d.D}),{A:0,Seen:0,MS:0,B:0,D:0});
+  const totR = rates(tot);
+
+  let bestIdx=0;
+  allData.forEach((a,i)=>{if(a.d.D>allData[bestIdx].d.D) bestIdx=i;});
+
+  // KPI STRIP
+  document.getElementById('kpiStrip').innerHTML=`
+    <div class="kpi-card neutral">
+      <div class="kpi-label">Total booked calls</div>
+      <div class="kpi-val neutral">${tot.D}</div>
+      <div class="kpi-sub">${tot.A} DMs sent · ${accounts.length} accounts</div>
+    </div>
+    <div class="kpi-card ${totR.msr>=60?'hit':'miss'}">
+      <div class="kpi-label">MSR — Media Seen Rate</div>
+      <div class="kpi-val ${totR.msr>=60?'hit':'miss'}">${totR.msr}%</div>
+      <div class="kpi-sub ${totR.msr>=60?'hit':'miss'}">Target 60% min</div>
+    </div>
+    <div class="kpi-card ${totR.prr>=6?'hit':'miss'}">
+      <div class="kpi-label">PRR — Positive Reply Rate</div>
+      <div class="kpi-val ${totR.prr>=6?'hit':'miss'}">${totR.prr}%</div>
+      <div class="kpi-sub ${totR.prr>=6?'hit':'miss'}">Target 6% min</div>
+    </div>
+    <div class="kpi-card ${totR.csr>=3?'hit':'miss'}">
+      <div class="kpi-label">CSR — Calendar Sent Rate</div>
+      <div class="kpi-val ${totR.csr>=3?'hit':'miss'}">${totR.csr}%</div>
+      <div class="kpi-sub ${totR.csr>=3?'hit':'miss'}">Target 3% min</div>
+    </div>
+    <div class="kpi-card ${totR.abr>=2?'hit':'miss'}">
+      <div class="kpi-label">ABR — Appointment Book Rate</div>
+      <div class="kpi-val ${totR.abr>=2?'hit':'miss'}">${totR.abr}%</div>
+      <div class="kpi-sub ${totR.abr>=2?'hit':'miss'}">Target 2% min</div>
+    </div>
+  `;
+
+  // ACCOUNT CARDS
+  const grid=document.getElementById('accGrid');
+  grid.innerHTML='';
+  allData.forEach((a,i)=>{
+    const r=rates(a.d), isBest=i===bestIdx&&a.d.D>0, maxA=Math.max(a.d.A,1);
+    const isActive = i===activeCardIdx;
+    const card=document.createElement('div');
+    card.className='acc-card'+(isBest?' best':'')+(isActive?' active-card':'');
+    card.onclick=()=>openSlide(i);
+    card.innerHTML=`
+      <div class="acc-header">
+        <div style="display:flex;align-items:flex-start;gap:7px;flex:1;min-width:0">
+          <div class="acc-dot" style="background:${a.color}"></div>
+          <div class="acc-name-wrap">
+            <input class="acc-name" value="${a.name}" onclick="event.stopPropagation()" onchange="renameAcc(${i},this.value)" title="Click to rename">
+            ${a.sheetId?'<div class="sheet-linked"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>Linked</div>':'<div class="sheet-unlinked" onclick="event.stopPropagation();openLinkModal(${i})">+ Link sheet</div>'}
+          </div>
+        </div>
+        ${isBest?'<span class="best-tag">top</span>':''}
+      </div>
+      ${[
+        {lbl:'Initiated', k:'A',    v:a.d.A},
+        {lbl:'Media Seen',k:'Seen', v:a.d.Seen},
+        {lbl:'Engaged',   k:'MS',   v:a.d.MS},
+        {lbl:"Calendly'd",k:'B',    v:a.d.B},
+        {lbl:'Booked',    k:'D',    v:a.d.D},
+      ].map(s=>`
+        <div class="stage-row">
+          <span class="stage-lbl">${s.lbl}</span>
+          <div class="funnel-bar-track"><div class="funnel-bar-fill" style="width:${s.k==='A'?100:Math.round((s.v/maxA)*100)}%;background:${a.color}55"></div></div>
+          <input class="stage-num" type="number" min="0" value="${s.v}" onclick="event.stopPropagation()" onchange="updateStage('${a.name}','${s.k}',this.value)">
+        </div>
+      `).join('')}
+      <div class="rates-row">
+        <div class="rate-cell">MSR <span class="${hitCls(r.msr,60)}">${r.msr}%</span></div>
+        <div class="rate-cell">PRR <span class="${hitCls(r.prr,6)}">${r.prr}%</span></div>
+        <div class="rate-cell">CSR <span class="${hitCls(r.csr,3)}">${r.csr}%</span></div>
+        <div class="rate-cell">ABR <span class="${hitCls(r.abr,2)}">${r.abr}%</span></div>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+  if(accounts.length<10){
+    const add=document.createElement('button');
+    add.className='add-card'; add.onclick=addAccount;
+    add.innerHTML=`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Add account`;
+    grid.appendChild(add);
+  }
+
+  // CHART
+  const rateLabels=['MSR','PRR','CSR','ABR'];
+  const datasets=allData.map(a=>{
+    const r=rates(a.d);
+    return {label:a.name,data:[r.msr,r.prr,r.csr,r.abr],backgroundColor:a.color+'55',borderColor:a.color,borderWidth:1,borderRadius:4,order:1};
+  });
+  const tLine={label:'Target',data:[60,6,3,2],type:'line',borderColor:'rgba(255,255,255,.18)',borderDash:[5,4],pointRadius:0,borderWidth:1.5,fill:false,order:0};
+
+  document.getElementById('chartLegend').innerHTML=allData.map(a=>`
+    <div class="legend-item"><div class="legend-dot" style="background:${a.color}"></div>${a.name}</div>
+  `).join('')+`<div class="legend-item"><div style="width:14px;height:0;border-top:2px dashed rgba(255,255,255,.25);margin-right:2px"></div>Target</div>`;
+
+  if(chartInst) chartInst.destroy();
+  chartInst=new Chart(document.getElementById('convChart'),{
+    type:'bar',
+    data:{labels:rateLabels,datasets:[...datasets,tLine]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(14,14,14,.97)',borderColor:'rgba(255,255,255,.1)',borderWidth:1,callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.raw}%`}}},
+      scales:{
+        y:{ticks:{callback:v=>v+'%',color:'#555',font:{size:11,family:'Inter'}},grid:{color:'rgba(255,255,255,.04)'},border:{color:'transparent'}},
+        x:{ticks:{color:'#555',font:{size:11,family:'Inter'}},grid:{display:false},border:{color:'rgba(255,255,255,.07)'}}
+      }
+    }
+  });
+
+  // BOTTLENECK TABLE
+  const bnStages=[
+    {key:'msr', lbl:'MSR — Media Seen Rate',       t:60},
+    {key:'prr', lbl:'PRR — Positive Reply Rate',   t:6},
+    {key:'csr', lbl:'CSR — Calendar Sent Rate',    t:3},
+    {key:'abr', lbl:'ABR — Appointment Book Rate', t:2},
+  ];
+
+  const table=document.getElementById('bnTable');
+  table.innerHTML=`
+    <thead><tr>
+      <th>Stage</th>
+      ${allData.map(a=>`<th style="color:${a.color}">${a.name.split(' ')[0]}</th>`).join('')}
+    </tr></thead>
+    <tbody>
+      ${bnStages.map(s=>{
+        const vals=allData.map(a=>rates(a.d)[s.key]);
+        const minVal=Math.min(...vals);
+        return `<tr>
+          <td class="bn-stage-lbl">${s.lbl}</td>
+          ${vals.map((v,i)=>`<td class="bn-cell"><span style="color:${hitColor(v,s.t)}" class="${v===minVal?'bn-worst':''}">${v}%</span></td>`).join('')}
+        </tr>`;
+      }).join('')}
+    </tbody>
+  `;
+}
+
+// close modals on bg click
+['settingsOverlay','linkOverlay','importOverlay'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',function(e){if(e.target===this)this.classList.remove('active');});
+});
+
+render();
+</script>
+</body>
+</html>
